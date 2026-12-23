@@ -178,7 +178,7 @@ describe("search algorithms", () => {
     traceBidirectional(end as CellNode, grid, start, target);
   });
 
-  it.each([1, 2, 3])(
+  it.each([...Array.from({ length: 20 }, (_, i) => i + 1), 159])(
     "dijkstra and astar agree on optimal cost (weighted seed %i)",
     async (seed) => {
       const a = makeWeighted(21, 21, seed);
@@ -209,7 +209,7 @@ describe("search algorithms", () => {
     }
   );
 
-  it.each([1, 2, 3, 4, 5, 6])(
+  it.each(Array.from({ length: 12 }, (_, i) => i + 1))(
     "bidirectional A* is optimal vs dijkstra (weighted seed %i)",
     async (seed) => {
       const a = makeWeighted(21, 21, seed);

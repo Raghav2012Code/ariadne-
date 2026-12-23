@@ -15,12 +15,14 @@ export async function astar(
   resetSearchState(grid);
   const s = grid[start.r][start.c];
   s.g = 0; s.h = heuristic(start, target, euclidean); s.f = s.h;
-  const pq = new MinHeap<CellNode>((a, b) => a.f - b.f);
-  pq.push(s);
+  // Heap entries snapshot f at insertion: node.f is lowered in place as better
+  // paths are found, so comparing live node references would corrupt the heap.
+  const pq = new MinHeap<{ node: CellNode; f: number }>((a, b) => a.f - b.f);
+  pq.push({ node: s, f: s.f });
   const closed = new Set<string>();
   while (!pq.isEmpty()) {
     if (signal.aborted) throw new DOMException("Aborted", "AbortError");
-    const cur = pq.pop() as CellNode;
+    const cur = (pq.pop() as { node: CellNode; f: number }).node;
     const k = `${cur.r},${cur.c}`;
     if (closed.has(k)) continue;
     closed.add(k);
@@ -37,7 +39,7 @@ export async function astar(
         nb.h = heuristic({ r: nb.r, c: nb.c }, target, euclidean);
         nb.f = nb.g + nb.h;
         onFrontier(nb);
-        pq.push(nb);
+        pq.push({ node: nb, f: nb.f });
       }
     }
   }

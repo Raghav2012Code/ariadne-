@@ -91,18 +91,22 @@ export function GridCanvas() {
     const attr = cell.getAttribute("data-node") ?? "";
     const [rStr, cStr] = attr.split("-");
     const r = parseInt(rStr, 10), c = parseInt(cStr, 10);
+    // Capture for every press, including the start/target drags, so pointerup
+    // outside the grid still reaches us and ends the drag.
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     if (r === startNode.r && c === startNode.c) { dragRef.current = "start"; return; }
     if (r === targetNode.r && c === targetNode.c) { dragRef.current = "target"; return; }
     dragRef.current = null;
     mouseDownRef.current = true;
     mouseButtonRef.current = e.button;
     setCellType({ r, c }, resolvePaintType(e));
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
     if (isVisualizing) return;
     if (dragRef.current) {
+      // Lost capture or a synthetic move with no button held: end the drag.
+      if (e.buttons === 0) { dragRef.current = null; return; }
       const p = getCellFromPoint(e.clientX, e.clientY);
       if (!p) return;
       const gridNode = grid[p.r]?.[p.c];

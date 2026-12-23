@@ -14,12 +14,13 @@ export async function dijkstra(
   resetSearchState(grid);
   const s = grid[start.r][start.c];
   s.g = 0; s.f = 0;
-  const pq = new MinHeap<CellNode>((a, b) => a.g - b.g);
-  pq.push(s);
+  // Snapshot g at insertion so later decreases of a node's g cannot break the heap.
+  const pq = new MinHeap<{ node: CellNode; g: number }>((a, b) => a.g - b.g);
+  pq.push({ node: s, g: s.g });
   const closed = new Set<string>();
   while (!pq.isEmpty()) {
     if (signal.aborted) throw new DOMException("Aborted", "AbortError");
-    const cur = pq.pop() as CellNode;
+    const cur = (pq.pop() as { node: CellNode; g: number }).node;
     const k = `${cur.r},${cur.c}`;
     if (closed.has(k)) continue;
     closed.add(k);
@@ -33,7 +34,7 @@ export async function dijkstra(
       if (alt < nb.g) {
         nb.g = alt; nb.f = alt; nb.parent = { r: cur.r, c: cur.c };
         onFrontier(nb);
-        pq.push(nb);
+        pq.push({ node: nb, g: nb.g });
       }
     }
   }

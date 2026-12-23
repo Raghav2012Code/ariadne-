@@ -75,9 +75,12 @@ export async function bidirectionalAStar(
   const s = grid[start.r][start.c], t = grid[target.r][target.c];
   s.g = 0; s.h = heuristic(start, target, euclidean); s.f = s.h;
   t.gB = 0; t.hB = heuristic(target, start, euclidean); t.fB = t.hB;
-  const pqF = new MinHeap<CellNode>((a, b) => a.f - b.f);
-  const pqB = new MinHeap<CellNode>((a, b) => a.fB - b.fB);
-  pqF.push(s); pqB.push(t);
+  // Entries snapshot the priority at insertion: node.f / node.fB are lowered
+  // in place on improvement, so comparing live node references breaks the heap.
+  type Entry = { node: CellNode; key: number };
+  const pqF = new MinHeap<Entry>((a, b) => a.key - b.key);
+  const pqB = new MinHeap<Entry>((a, b) => a.key - b.key);
+  pqF.push({ node: s, key: s.f }); pqB.push({ node: t, key: t.fB });
   const closedF = new Set<string>(), closedB = new Set<string>();
   let best: CellNode | null = null;
   let bestCost = Infinity;
@@ -90,14 +93,14 @@ export async function bidirectionalAStar(
     const c = n.g + n.gB;
     if (c < bestCost) { bestCost = c; best = n; }
   };
-  const minF = (pq: MinHeap<CellNode>, key: "f" | "fB"): number => {
+  const minF = (pq: MinHeap<Entry>): number => {
     const top = pq.peek();
-    return top ? top[key] : Infinity;
+    return top ? top.key : Infinity;
   };
   while (!pqF.isEmpty() && !pqB.isEmpty()) {
     if (signal.aborted) throw new DOMException("Aborted", "AbortError");
     if (!pqF.isEmpty()) {
-      const cur = pqF.pop() as CellNode;
+      const cur = (pqF.pop() as Entry).node;
       const k = `${cur.r},${cur.c}`;
       if (!closedF.has(k)) {
         closedF.add(k);
@@ -111,14 +114,14 @@ export async function bidirectionalAStar(
           if (tentative < nb.g) {
             nb.parent = { r: cur.r, c: cur.c };
             nb.g = tentative; nb.h = heuristic({ r: nb.r, c: nb.c }, target, euclidean); nb.f = nb.g + nb.h;
-            onFrontier(nb); pqF.push(nb);
+            onFrontier(nb); pqF.push({ node: nb, key: nb.f });
             if (closedB.has(kk)) update(nb);
           }
         }
       }
     }
     if (!pqB.isEmpty()) {
-      const cur = pqB.pop() as CellNode;
+      const cur = (pqB.pop() as Entry).node;
       const k = `${cur.r},${cur.c}`;
       if (!closedB.has(k)) {
         closedB.add(k);
@@ -134,13 +137,13 @@ export async function bidirectionalAStar(
           if (tentative < nb.gB) {
             nb.parentB = { r: cur.r, c: cur.c };
             nb.gB = tentative; nb.hB = heuristic({ r: nb.r, c: nb.c }, start, euclidean); nb.fB = nb.gB + nb.hB;
-            onFrontier(nb); pqB.push(nb);
+            onFrontier(nb); pqB.push({ node: nb, key: nb.fB });
             if (closedF.has(kk)) update(nb);
           }
         }
       }
     }
-    if (best && Math.max(minF(pqF, "f"), minF(pqB, "fB")) >= bestCost) break;
+    if (best && Math.max(minF(pqF), minF(pqB)) >= bestCost) break;
   }
   if (best) return best;
   // No meeting recorded: return the lowest-cost doubly-reached node, if any.
